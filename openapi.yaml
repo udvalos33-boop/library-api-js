@@ -1,0 +1,230 @@
+openapi: 3.0.3
+info:
+  title: Library API
+  version: 1.0.0
+  description: BED411 номын сангийн API
+servers:
+  - url: http://localhost:3000
+
+paths:
+  /books:
+    get:
+      tags: [Books]
+      summary: Номын жагсаалт
+      parameters:
+        - name: page
+          in: query
+          description: Хуудасны дугаар
+          schema: { type: integer, default: 1, minimum: 1 }
+        - name: limit
+          in: query
+          description: Нэг хуудсанд харуулах номын тоо
+          schema: { type: integer, default: 10, minimum: 1, maximum: 50 }
+        - name: sort
+          in: query
+          description: Эрэмбэлэх талбар
+          schema:
+            type: string
+            enum: [title, price, createdAt]
+            default: createdAt
+        - name: order
+          in: query
+          description: Өсөх эсвэл буурах дараалал
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: q
+          in: query
+          description: Номын нэрээр хайх
+          schema: { type: string }
+        - name: authorId
+          in: query
+          description: Зохиолчийн дугаараар шүүх
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Номын жагсаалт
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookList"
+        "400":
+          description: Хайлтын утга эсвэл зохиолчийн дугаар буруу
+    post:
+      tags: [Books]
+      summary: Ном нэмэх
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, price, authorId]
+              properties:
+                title: { type: string }
+                price: { type: integer, minimum: 0 }
+                authorId: { type: integer, minimum: 1 }
+      responses:
+        "201":
+          description: Үүссэн ном
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+        "400":
+          description: Мэдээлэл дутуу, буруу эсвэл зохиолч олдсонгүй
+
+  /books/{id}:
+    get:
+      tags: [Books]
+      summary: Нэг ном авах
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Номын мэдээлэл
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+        "400":
+          description: Номын дугаар буруу
+        "404":
+          description: Ном олдсонгүй
+    patch:
+      tags: [Books]
+      summary: Номын мэдээлэл засах
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                price: { type: integer, minimum: 0 }
+                isAvailable: { type: boolean }
+      responses:
+        "200":
+          description: Шинэчилсэн ном
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Book"
+        "400":
+          description: Номын дугаар эсвэл мэдээлэл буруу
+        "404":
+          description: Ном олдсонгүй
+    delete:
+      tags: [Books]
+      summary: Ном устгах
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Ном устсан
+        "400":
+          description: Номын дугаар буруу
+        "404":
+          description: Ном олдсонгүй
+
+  /authors:
+    get:
+      tags: [Authors]
+      summary: Зохиолчийн жагсаалт
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, minimum: 1, maximum: 50 }
+      responses:
+        "200":
+          description: Зохиолчийн жагсаалт
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Author"
+                  meta:
+                    type: object
+
+  /authors/{id}/books:
+    get:
+      tags: [Authors]
+      summary: Зохиолчийн номууд
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Тухайн зохиолчийн номын жагсаалт
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Book"
+        "400":
+          description: Зохиолчийн дугаар буруу
+        "404":
+          description: Зохиолч олдсонгүй
+
+components:
+  schemas:
+    Book:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        price: { type: integer }
+        authorId: { type: integer }
+        isAvailable: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        author:
+          $ref: "#/components/schemas/Author"
+    BookList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Book"
+        meta:
+          type: object
+          properties:
+            page: { type: integer }
+            limit: { type: integer }
+            total: { type: integer }
+            pages: { type: integer }
+            hasNext: { type: boolean }
+            hasPrev: { type: boolean }
+    Author:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        _count:
+          type: object
+          properties:
+            books: { type: integer }
