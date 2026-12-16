@@ -41,7 +41,19 @@ paths:
         - name: authorId
           in: query
           description: Зохиолчийн дугаараар шүүх
-          schema: { type: integer, minimum: 1 }
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
+        - name: available
+          in: query
+          schema: { type: boolean }
+        - name: author
+          in: query
+          schema: { type: string }
+        - name: minPrice
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 2147483647 }
+        - name: maxPrice
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 2147483647 }
       responses:
         "200":
           description: Номын жагсаалт
@@ -60,11 +72,12 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [title, price, authorId]
               properties:
-                title: { type: string }
-                price: { type: integer, minimum: 0 }
-                authorId: { type: integer, minimum: 1 }
+                title: { type: string, minLength: 1 }
+                price: { type: integer, minimum: 1, maximum: 2147483647 }
+                authorId: { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
         "201":
           description: Үүссэн ном
@@ -83,7 +96,7 @@ paths:
         - name: id
           in: path
           required: true
-          schema: { type: integer, minimum: 1 }
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
         "200":
           description: Номын мэдээлэл
@@ -102,17 +115,18 @@ paths:
         - name: id
           in: path
           required: true
-          schema: { type: integer, minimum: 1 }
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
-                title: { type: string }
-                price: { type: integer, minimum: 0 }
-                isAvailable: { type: boolean }
+                title: { type: string, minLength: 1 }
+                price: { type: integer, minimum: 1, maximum: 2147483647 }
+                authorId: { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
         "200":
           description: Шинэчилсэн ном
@@ -131,7 +145,7 @@ paths:
         - name: id
           in: path
           required: true
-          schema: { type: integer, minimum: 1 }
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
         "204":
           description: Ном устсан
@@ -165,6 +179,58 @@ paths:
                       $ref: "#/components/schemas/Author"
                   meta:
                     type: object
+        "400":
+          description: Хуудасны дугаар эсвэл хэмжээ буруу
+    post:
+      tags: [Authors]
+      summary: Зохиолч нэмэх
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, email]
+              properties:
+                name: { type: string, minLength: 1 }
+                email: { type: string, format: email }
+      responses:
+        "201":
+          description: Зохиолч үүссэн
+        "400":
+          description: Зохиолчийн мэдээлэл буруу
+        "409":
+          description: Ийм имэйл бүртгэлтэй байна
+
+  /authors/{id}:
+    patch:
+      tags: [Authors]
+      summary: Зохиолчийн мэдээлэл засах
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+                email: { type: string, format: email }
+      responses:
+        "200":
+          description: Зохиолчийн мэдээлэл шинэчлэгдсэн
+        "400":
+          description: Дугаар эсвэл мэдээлэл буруу
+        "404":
+          description: Зохиолч олдсонгүй
+        "409":
+          description: Ийм имэйл бүртгэлтэй байна
 
   /authors/{id}/books:
     get:
@@ -174,7 +240,7 @@ paths:
         - name: id
           in: path
           required: true
-          schema: { type: integer, minimum: 1 }
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
         "200":
           description: Тухайн зохиолчийн номын жагсаалт
