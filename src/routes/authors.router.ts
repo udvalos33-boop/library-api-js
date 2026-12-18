@@ -12,7 +12,7 @@ router.get("/", validate(authorQuerySchema, "query"), authors.getAuthors);
 router.get("/:id", checkId, authors.getAuthor);
 router.post("/", validate(createAuthorSchema), authors.createAuthor);
 router.patch("/:id", checkId, validate(updateAuthorSchema), authors.updateAuthor);
-router.get("/:id/books", checkId, authors.getAuthorBooks);
+router.get("/:id/books", checkId, validate(authorQuerySchema, "query"), authors.getAuthorBooks);
 router.post("/:id/books", checkId, validate(authorBookSchema), createForAuthor);
 router.delete("/:id", checkId, authors.removeAuthor);
 

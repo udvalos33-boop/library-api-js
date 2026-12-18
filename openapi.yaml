@@ -88,6 +88,30 @@ paths:
         "400":
           description: Мэдээлэл дутуу, буруу эсвэл зохиолч олдсонгүй
 
+  /books/search:
+    get:
+      tags: [Books]
+      summary: Номын нэрээр хайх
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, minimum: 1, maximum: 50 }
+      responses:
+        "200":
+          description: Хайлтад тохирсон номууд
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookList"
+        "400":
+          description: Хайлтын утга эсвэл хуудаслалт буруу
+
   /books/{id}:
     get:
       tags: [Books]
@@ -241,17 +265,21 @@ paths:
           in: path
           required: true
           schema: { type: integer, minimum: 1, maximum: 2147483647 }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, minimum: 1, maximum: 50 }
       responses:
         "200":
           description: Тухайн зохиолчийн номын жагсаалт
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Book"
+                $ref: "#/components/schemas/BookList"
         "400":
-          description: Зохиолчийн дугаар буруу
+          description: Зохиолчийн дугаар эсвэл хуудаслалт буруу
         "404":
           description: Зохиолч олдсонгүй
 

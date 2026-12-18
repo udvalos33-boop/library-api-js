@@ -20,7 +20,7 @@ export const paging = {
   limit: z.coerce.number().int().min(1).max(50).default(10)
 };
 
-export const searchSchema = z.object({ q: z.string().trim().default("") });
+export const searchSchema = z.object({ ...paging, q: z.string().trim().default("") });
 
 export const listQuerySchema = z.object({
   ...paging,

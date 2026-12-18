@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { AppError } from "../dist/errors.js";
 import { validate } from "../dist/middlewares/validate.js";
 import { createBookSchema, updateBookSchema, idParams, listQuerySchema } from "../dist/schemas/book.js";
 import { createAuthorSchema, updateAuthorSchema } from "../dist/schemas/author.js";
@@ -23,14 +24,16 @@ for (const [name, schema, source, value, field] of [
   ["Үнэлгээ 0", reviewSchema, "body", { rating: 0 }, "rating"]
 ]) {
   test(name, () => {
-    let result;
-    const res = {
-      status(code) { assert.equal(code, 400); return this; },
-      json(error) { result = error; }
-    };
-    validate(schema, source)({ [source]: value }, res, assert.fail);
-    assert.equal(result.field, field);
-    assert.ok(result.message);
+    assert.throws(
+      () => validate(schema, source)({ [source]: value }, {}, assert.fail),
+      (error) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.status, 400);
+        assert.equal(error.field, field);
+        assert.ok(error.message);
+        return true;
+      }
+    );
   });
 }
 

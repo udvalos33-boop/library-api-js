@@ -3,11 +3,14 @@ import type { Prisma } from "@prisma/client";
 import type {
   AuthorBook, CreateBook, IdParams, ListQuery, SearchQuery, UpdateBook
 } from "../schemas/book.js";
-import { getPaging, getMeta } from "../paging.js";
 import { prisma } from "../db.js";
+import { notFound } from "../errors.js";
+import { getPaging } from "../paging.js";
+import { toPage } from "../utils/page.js";
+import { getValid } from "../utils/valid.js";
 
 export async function list(req: Request, res: Response) {
-  const query = req.valid!.query as ListQuery;
+  const query = getValid<ListQuery>(req, "query");
   const where = buildWhere(query);
   const { sort, order } = query;
   const { page, limit, skip } = getPaging(query);
@@ -21,7 +24,7 @@ export async function list(req: Request, res: Response) {
     }),
     prisma.book.count({ where })
   ]);
-  res.json({ data, meta: getMeta(page, limit, total) });
+  res.json(toPage(data, total, page, limit));
 }
 
 function buildWhere(query: ListQuery) {
@@ -40,85 +43,54 @@ function buildWhere(query: ListQuery) {
 }
 
 export async function getOne(req: Request<{ id: string }>, res: Response) {
-  const { id } = req.valid!.params as IdParams;
-
+  const { id } = getValid<IdParams>(req, "params");
   const book = await prisma.book.findUnique({ where: { id } });
-  if (!book) return res.status(404).json({ message: "Book not found" });
+  if (!book) throw notFound("Ном");
 
   res.json(book);
 }
 
 export async function create(req: Request, res: Response) {
-  const body = req.valid!.body as CreateBook;
+  const body = getValid<CreateBook>(req);
   return createBook(body, res);
 }
 
 export async function createForAuthor(req: Request<{ id: string }>, res: Response) {
-  const valid = req.valid!;
-  const body = valid.body as AuthorBook;
-  const { id } = valid.params as IdParams;
+  const { id } = getValid<IdParams>(req, "params");
+  const body = getValid<AuthorBook>(req);
   return createBook({ ...body, authorId: id }, res);
 }
 
 async function createBook(data: CreateBook, res: Response) {
-  try {
-    const book = await prisma.book.create({ data });
-    res.status(201).json(book);
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code === "P2003") {
-      return res.status(400).json({ message: "Зохиолч олдсонгүй" });
-    }
-    throw error;
-  }
+  const book = await prisma.book.create({ data });
+  res.status(201).json(book);
 }
 
 export async function update(req: Request<{ id: string }>, res: Response) {
-  const valid = req.valid!;
-  const { id } = valid.params as IdParams;
-  const body = valid.body as UpdateBook;
-
-  try {
-    const book = await prisma.book.update({
-      where: { id },
-      data: body
-    });
-    res.json(book);
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code === "P2003") {
-      return res.status(400).json({ message: "Зохиолч олдсонгүй", field: "authorId" });
-    }
-    if (code === "P2025") {
-      return res.status(404).json({ message: "Book not found" });
-    }
-    throw error;
-  }
+  const { id } = getValid<IdParams>(req, "params");
+  const body = getValid<UpdateBook>(req);
+  const book = await prisma.book.update({ where: { id }, data: body });
+  res.json(book);
 }
 
 export async function remove(req: Request<{ id: string }>, res: Response) {
-  const { id } = req.valid!.params as IdParams;
-
-  try {
-    await prisma.book.delete({ where: { id } });
-    res.status(204).end();
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code === "P2025") {
-      return res.status(404).json({ message: "Book not found" });
-    }
-    throw error;
-  }
+  const { id } = getValid<IdParams>(req, "params");
+  await prisma.book.delete({ where: { id } });
+  res.status(204).end();
 }
 
 export async function search(req: Request, res: Response) {
-  const { q } = req.valid!.query as SearchQuery;
+  const query = getValid<SearchQuery>(req, "query");
+  const { page, limit, skip } = getPaging(query);
 
   // Escape PostgreSQL LIKE wildcards to keep the search a literal substring.
-  const keyword = q.replace(/[\\%_]/g, "\\$&");
-  const data = await prisma.book.findMany({
-    where: { title: { contains: keyword, mode: "insensitive" } },
-    orderBy: { id: "asc" }
-  });
-  res.json({ count: data.length, data });
+  const keyword = query.q.replace(/[\\%_]/g, "\\$&");
+  const where: Prisma.BookWhereInput = {
+    title: { contains: keyword, mode: "insensitive" }
+  };
+  const [data, total] = await Promise.all([
+    prisma.book.findMany({ where, orderBy: { id: "asc" }, skip, take: limit }),
+    prisma.book.count({ where })
+  ]);
+  res.json(toPage(data, total, page, limit));
 }

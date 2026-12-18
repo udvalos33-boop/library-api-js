@@ -1,11 +1,14 @@
 import type { Request, Response } from "express";
 import type { AuthorQuery, CreateAuthor, UpdateAuthor } from "../schemas/author.js";
 import type { IdParams } from "../schemas/book.js";
-import { getPaging, getMeta } from "../paging.js";
 import { prisma } from "../db.js";
+import { conflict, notFound } from "../errors.js";
+import { getPaging } from "../paging.js";
+import { toPage } from "../utils/page.js";
+import { getValid } from "../utils/valid.js";
 
 export async function getAuthors(req: Request, res: Response) {
-  const query = req.valid!.query as AuthorQuery;
+  const query = getValid<AuthorQuery>(req, "query");
   const { page, limit, skip } = getPaging(query);
   const [data, total] = await Promise.all([
     prisma.author.findMany({
@@ -16,80 +19,52 @@ export async function getAuthors(req: Request, res: Response) {
     }),
     prisma.author.count()
   ]);
-  res.json({ data, meta: getMeta(page, limit, total) });
+  res.json(toPage(data, total, page, limit));
 }
 
 export async function getAuthor(req: Request<{ id: string }>, res: Response) {
-  const { id } = req.valid!.params as IdParams;
-
+  const { id } = getValid<IdParams>(req, "params");
   const author = await prisma.author.findUnique({ where: { id } });
-  if (!author) return res.status(404).json({ message: "Зохиолч олдсонгүй" });
+  if (!author) throw notFound("Зохиолч");
 
   res.json(author);
 }
 
 export async function createAuthor(req: Request, res: Response) {
-  const body = req.valid!.body as CreateAuthor;
-  try {
-    const author = await prisma.author.create({ data: body });
-    res.status(201).json(author);
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code === "P2002") {
-      return res.status(409).json({ message: "Email already exists" });
-    }
-    throw error;
-  }
+  const body = getValid<CreateAuthor>(req);
+  const author = await prisma.author.create({ data: body });
+  res.status(201).json(author);
 }
 
 export async function updateAuthor(req: Request<{ id: string }>, res: Response) {
-  const valid = req.valid!;
-  const { id } = valid.params as IdParams;
-  const body = valid.body as UpdateAuthor;
-  try {
-    const author = await prisma.author.update({
-      where: { id },
-      data: body
-    });
-    res.json(author);
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code === "P2002") {
-      return res.status(409).json({ message: "Email already exists" });
-    }
-    if (code === "P2025") {
-      return res.status(404).json({ message: "Зохиолч олдсонгүй" });
-    }
-    throw error;
-  }
+  const { id } = getValid<IdParams>(req, "params");
+  const body = getValid<UpdateAuthor>(req);
+  const author = await prisma.author.update({ where: { id }, data: body });
+  res.json(author);
 }
 
 export async function getAuthorBooks(req: Request<{ id: string }>, res: Response) {
-  const { id } = req.valid!.params as IdParams;
+  const { id } = getValid<IdParams>(req, "params");
+  const query = getValid<AuthorQuery>(req, "query");
+  const { page, limit, skip } = getPaging(query);
 
   const author = await prisma.author.findUnique({
     where: { id },
-    include: { books: { orderBy: { id: "asc" } } }
+    select: {
+      books: { orderBy: { id: "asc" }, skip, take: limit },
+      _count: { select: { books: true } }
+    }
   });
-  if (!author) return res.status(404).json({ message: "Зохиолч олдсонгүй" });
+  if (!author) throw notFound("Зохиолч");
 
-  res.json(author.books);
+  res.json(toPage(author.books, author._count.books, page, limit));
 }
 
 export async function removeAuthor(req: Request<{ id: string }>, res: Response) {
-  const { id } = req.valid!.params as IdParams;
+  const { id } = getValid<IdParams>(req, "params");
+  const count = await prisma.book.count({ where: { authorId: id } });
+  if (count > 0) throw conflict("Номтой зохиолчийг устгахгүй");
 
-  try {
-    await prisma.author.delete({ where: { id } });
-    res.status(204).end();
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code === "P2003") {
-      return res.status(409).json({ message: "Зохиолч бүртгэлтэй номтой байна" });
-    }
-    if (code === "P2025") {
-      return res.status(404).json({ message: "Зохиолч олдсонгүй" });
-    }
-    throw error;
-  }
+  await prisma.author.delete({ where: { id } });
+  res.status(204).end();
 }

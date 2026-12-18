@@ -1,30 +1,38 @@
-import type { Request, Response, NextFunction } from "express";
+import type { ErrorRequestHandler, RequestHandler } from "express";
+import { AppError, isPrismaError } from "../errors.js";
 
-export function notFound(req: Request, res: Response) {
-  res.status(404).json({
-    message: "Route not found",
-    path: req.originalUrl
-  });
-}
+export const notFound: RequestHandler = () => {
+  throw new AppError(404, "Route not found");
+};
 
-export function errorHandler(
-  error: { status?: number; message?: string },
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  console.error(error);
-
+export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) => {
   if (res.headersSent) {
-    return next(error);
+    next(err);
+    return;
   }
 
-  const status = error.status === 400 ? 400 : 500;
+  if (err instanceof AppError && (err.status < 500 || process.env.NODE_ENV !== "production")) {
+    res.status(err.status).json({ message: err.message, field: err.field });
+    return;
+  }
 
-  res.status(status).json({
-    message:
-      status === 400
-        ? error.message ?? "Invalid request"
-        : "Internal server error"
-  });
-}
+  if (isPrismaError(err, "P2025")) {
+    res.status(404).json({ message: "Олдсонгүй" });
+    return;
+  }
+  if (isPrismaError(err, "P2002")) {
+    res.status(409).json({ message: "Ийм имэйл бүртгэлтэй байна" });
+    return;
+  }
+  if (isPrismaError(err, "P2003")) {
+    res.status(400).json({ message: "Зохиолч олдсонгүй", field: "authorId" });
+    return;
+  }
+  if (err instanceof SyntaxError && "status" in err && err.status === 400) {
+    res.status(400).json({ message: "JSON буруу байна" });
+    return;
+  }
+
+  console.error(err);
+  res.status(500).json({ message: "Internal server error" });
+};
