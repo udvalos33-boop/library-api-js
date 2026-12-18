@@ -35,5 +35,8 @@ const server = app.listen(PORT, (error) => {
     process.exitCode = 1;
     return;
   }
-  console.log(`Server running on port ${server.address().port}`);
+  const address = server.address();
+  if (address && typeof address !== "string") {
+    console.log(`Server running on port ${address.port}`);
+  }
 });

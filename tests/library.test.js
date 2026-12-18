@@ -9,7 +9,7 @@ const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 test("Seminar 6 authors and existing book API", {
   skip: !testDatabaseUrl && "Set TEST_DATABASE_URL to a migrated and seeded test database"
 }, async (t) => {
-  const child = spawn(process.execPath, ["src/app.js"], {
+  const child = spawn(process.execPath, ["dist/app.js"], {
     env: { ...process.env, PORT: "0", DATABASE_URL: testDatabaseUrl },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -37,9 +37,11 @@ test("Seminar 6 authors and existing book API", {
   await t.test("1. GET /books -> 200", async () => {
     const res = await request("/books");
     assert.equal(res.status, 200);
-    const { data, count } = await res.json();
-    assert.equal(count, 3);
-    assert.deepEqual(data.map((book) => book.author.name), ["Бат", "Бат", "Сараа"]);
+    const { data, meta } = await res.json();
+    assert.equal(meta.total, 9);
+    assert.equal(data.length, 9);
+    assert.deepEqual(data.filter((book) => book.id <= 3).sort((a, b) => a.id - b.id)
+      .map((book) => book.author.name), ["Бат", "Бат", "Сараа"]);
   });
   await t.test("2. GET /books/1 -> 200; numeric ID conversion", async () => {
     const res = await request("/books/1");
@@ -50,10 +52,10 @@ test("Seminar 6 authors and existing book API", {
     const res = await request("/books/search?q=node");
     assert.equal(res.status, 200);
     const { data, count } = await res.json();
-    assert.equal(count, 1);
-    assert.deepEqual(data.map((book) => book.title), ["Node.js Basics"]);
+    assert.equal(count, 3);
+    assert.deepEqual(data.map((book) => book.title), ["Node.js Basics", "Node.js Testing", "Node Streams"]);
     const upper = await request("/books/search?q=NODE");
-    assert.equal((await upper.json()).count, 1);
+    assert.equal((await upper.json()).count, 3);
     const empty = await request("/books/search?q=missing");
     assert.deepEqual(await empty.json(), { count: 0, data: [] });
   });
@@ -69,8 +71,8 @@ test("Seminar 6 authors and existing book API", {
   await t.test("Author routes and foreign key errors", async () => {
     const authors = await request("/authors");
     assert.equal(authors.status, 200);
-    assert.deepEqual((await authors.json()).map(({ name, _count }) => [name, _count.books]), [
-      ["Бат", 2], ["Сараа", 2]
+    assert.deepEqual((await authors.json()).data.map(({ name, _count }) => [name, _count.books]), [
+      ["Бат", 3], ["Сараа", 4], ["Болд", 3]
     ]);
 
     const author = await request("/authors/1");
@@ -80,7 +82,7 @@ test("Seminar 6 authors and existing book API", {
     const books = await request("/authors/1/books");
     assert.equal(books.status, 200);
     assert.deepEqual((await books.json()).map((book) => book.title), [
-      "Node.js Basics", "Express in Action"
+      "Node.js Basics", "Express in Action", "Node.js Testing"
     ]);
 
     assert.equal((await request("/authors/99/books")).status, 404);
@@ -125,9 +127,9 @@ test("Seminar 6 authors and existing book API", {
     const before = await (await request("/books")).json();
     const res = await request("/books", json("POST", {}));
     assert.equal(res.status, 400);
-    assert.deepEqual(await res.json(), { message: "title is required" });
+    assert.deepEqual(await res.json(), { message: "Required", field: "title" });
     const after = await (await request("/books")).json();
-    assert.equal(after.count, before.count);
+    assert.equal(after.meta.total, before.meta.total);
   });
   await t.test("6. GET /unknown -> 404", async () => {
     const res = await request("/unknown");

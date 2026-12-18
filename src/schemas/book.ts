@@ -33,3 +33,10 @@ export const listQuerySchema = z.object({
   minPrice: z.coerce.number().int().min(0).max(2147483647).optional(),
   maxPrice: z.coerce.number().int().min(0).max(2147483647).optional()
 });
+
+export type CreateBook = z.infer<typeof createBookSchema>;
+export type UpdateBook = z.infer<typeof updateBookSchema>;
+export type AuthorBook = z.infer<typeof authorBookSchema>;
+export type IdParams = z.infer<typeof idParams>;
+export type SearchQuery = z.infer<typeof searchSchema>;
+export type ListQuery = z.infer<typeof listQuerySchema>;

@@ -9,3 +9,7 @@ export const createAuthorSchema = z.object({
 }).strict();
 
 export const updateAuthorSchema = createAuthorSchema.partial();
+
+export type AuthorQuery = z.infer<typeof authorQuerySchema>;
+export type CreateAuthor = z.infer<typeof createAuthorSchema>;
+export type UpdateAuthor = z.infer<typeof updateAuthorSchema>;

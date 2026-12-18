@@ -1,11 +1,18 @@
-export function notFound(req, res) {
+import type { Request, Response, NextFunction } from "express";
+
+export function notFound(req: Request, res: Response) {
   res.status(404).json({
     message: "Route not found",
     path: req.originalUrl
   });
 }
 
-export function errorHandler(error, req, res, next) {
+export function errorHandler(
+  error: { status?: number; message?: string },
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
   console.error(error);
 
   if (res.headersSent) {

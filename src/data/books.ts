@@ -1,4 +1,11 @@
-export const books = [
+type Book = {
+  id: number;
+  title: string;
+  price: number;
+  isAvailable: boolean;
+};
+
+export const books: Book[] = [
   {
     id: 1,
     title: "JavaScript",
@@ -21,11 +28,11 @@ export const books = [
 
 let nextId = 4;
 
-export function findBookById(id) {
+export function findBookById(id: number) {
   return books.find((book) => book.id === id);
 }
 
-export function addBook(input) {
+export function addBook(input: Pick<Book, "title" | "price">) {
   const book = {
     ...input,
     id: nextId++,
@@ -37,7 +44,7 @@ export function addBook(input) {
   return book;
 }
 
-export function updateBook(id, changes) {
+export function updateBook(id: number, changes: Partial<Omit<Book, "id">>) {
   const book = findBookById(id);
 
   if (!book) {
@@ -49,7 +56,7 @@ export function updateBook(id, changes) {
   return book;
 }
 
-export function removeBook(id) {
+export function removeBook(id: number) {
   const index = books.findIndex((book) => book.id === id);
 
   if (index === -1) {
@@ -61,7 +68,7 @@ export function removeBook(id) {
   return true;
 }
 // Семинар 2-ын filter + case-insensitive хайлтыг үргэлжлүүлэв.
-export function searchByTitle(keyword) {
+export function searchByTitle(keyword: string) {
   return books.filter((book) =>
     book.title.toLowerCase().includes(keyword.toLowerCase())
   );

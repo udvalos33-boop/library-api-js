@@ -28,20 +28,20 @@ export const users = [
       password: "demo-password-4"
     }
   ];
-  
+
   // ID-r herglegch oloh
-  export function findUserById(id) {
+  export function findUserById(id: number) {
     return users.find((user) => user.id === id);
   }
-  
+
   // Email-r herglegch oloh
-  export function findByEmail(email) {
+  export function findByEmail(email: string) {
     return users.find(
       (user) =>
         user.email.toLowerCase() === email.toLowerCase()
     );
   }
-  
+
   // Admin hereglgchdiin too
   export function countAdmins() {
     return users.filter(

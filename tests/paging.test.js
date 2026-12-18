@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listQuerySchema } from "../src/schemas/book.js";
-import { authorQuerySchema } from "../src/schemas/author.js";
-import { prisma } from "../src/db.js";
-import { list } from "../src/controllers/books.controller.js";
-import { getAuthors } from "../src/controllers/authors.controller.js";
+import { listQuerySchema } from "../dist/schemas/book.js";
+import { authorQuerySchema } from "../dist/schemas/author.js";
+import { prisma } from "../dist/db.js";
+import { list } from "../dist/controllers/books.controller.js";
+import { getAuthors } from "../dist/controllers/authors.controller.js";
 
 function stub(t, model, method, fn) {
   const original = model[method];

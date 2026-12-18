@@ -1,4 +1,4 @@
-import { prisma } from "../src/db.js";
+import { prisma } from "../dist/db.js";
 
 try {
   await prisma.$transaction(async (db) => {
