@@ -2,15 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { randomBytes } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcrypt";
 
 // Жинхэнэ HTTP хүсэлтээр middleware, route, controller-ийг хамтад нь шалгана.
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 
-test("Seminar 6 authors and existing book API", {
+test("Library API — нэвтрэлт, эрх, зохиолч, ном", {
   skip: !testDatabaseUrl && "Set TEST_DATABASE_URL to a migrated and seeded test database"
 }, async (t) => {
   const child = spawn(process.execPath, ["dist/app.js"], {
-    env: { ...process.env, PORT: "0", DATABASE_URL: testDatabaseUrl },
+    env: { ...process.env, PORT: "0", DATABASE_URL: testDatabaseUrl, JWT_SECRET: randomBytes(32).toString("hex") },
     stdio: ["ignore", "pipe", "pipe"]
   });
   t.after(async () => {
@@ -29,10 +32,85 @@ test("Seminar 6 authors and existing book API", {
       if (match) { clearTimeout(timer); resolve(match[1]); }
     });
   });
-  const request = (path, options = {}) => fetch(`http://127.0.0.1:${port}${path}`, {
-    ...options, signal: AbortSignal.timeout(3000)
+  const send = (path, options = {}, token) => fetch(`http://127.0.0.1:${port}${path}`, {
+    ...options,
+    headers: { ...options.headers, ...(token && { Authorization: `Bearer ${token}` }) },
+    signal: AbortSignal.timeout(3000)
   });
   const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const db = new PrismaClient({ datasourceUrl: testDatabaseUrl });
+  const userIds = [];
+  t.after(async () => {
+    try {
+      await db.user.deleteMany({ where: { id: { in: userIds } } });
+    } finally {
+      await db.$disconnect();
+    }
+  });
+
+  const register = async (name) => {
+    const email = `${name}-${randomBytes(8).toString("hex")}@ufe.mn`;
+    const password = randomBytes(16).toString("hex");
+    const res = await send("/auth/register", json("POST", { name, email, password }));
+    assert.equal(res.status, 201);
+    const user = await res.json();
+    userIds.push(user.id);
+    assert.deepEqual(user, { id: user.id, email, name });
+    return { user, credentials: { email, password } };
+  };
+  const login = async (credentials) => {
+    const res = await send("/auth/login", json("POST", credentials));
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.deepEqual(Object.keys(data), ["token"]);
+    assert.equal(typeof data.token, "string");
+    return data.token;
+  };
+
+  const { user, credentials } = await register("user");
+  const userToken = await login(credentials);
+  const admin = await register("admin");
+  await db.user.update({ where: { id: admin.user.id }, data: { role: "ADMIN" } });
+  const adminToken = await login(admin.credentials);
+
+  await t.test("Семинар 15 — бүртгэл, нэвтрэлт, хэрэглэгчийн мэдээлэл", async () => {
+    const saved = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+    assert.match(saved.passwordHash, /^\$2b\$10\$/);
+    assert.ok(await bcrypt.compare(credentials.password, saved.passwordHash));
+    const body = { ...credentials, name: user.name };
+    const post = (data) => send("/auth/register", json("POST", data));
+    assert.equal((await post({ ...body, email: user.email.toUpperCase() })).status, 409);
+    assert.equal((await post({ ...body, role: "ADMIN" })).status, 400);
+    assert.equal((await post({ ...body, password: "short" })).status, 400);
+
+    for (const input of [{ ...credentials, password: "wrong" }, { ...credentials, email: "missing-" + user.email }]) {
+      const res = await send("/auth/login", json("POST", input));
+      assert.equal(res.status, 401);
+      assert.deepEqual(await res.json(), { message: "Имэйл эсвэл нууц үг буруу" });
+    }
+    assert.equal((await send("/auth/me")).status, 401);
+    assert.equal((await send("/auth/me", {}, "invalid")).status, 401);
+    const me = await send("/auth/me", {}, userToken);
+    assert.equal(me.status, 200);
+    assert.deepEqual(await me.json(), { ...user, role: "USER" });
+  });
+
+  await t.test("Семинар 15 — нэвтрээгүй бол 401, устгах эрхгүй бол 403", async () => {
+    for (const path of ["/books", "/authors", "/authors/1/books"]) {
+      assert.equal((await send(path, json("POST", {}))).status, 401);
+    }
+    for (const path of ["/books/1", "/authors/1"]) {
+      assert.equal((await send(path, json("PATCH", {}))).status, 401);
+      assert.equal((await send(path, { method: "DELETE" })).status, 401);
+      assert.equal((await send(path, { method: "DELETE" }, userToken)).status, 403);
+    }
+  });
+
+  const request = (path, options = {}) => {
+    if (options.method === "DELETE") return send(path, options, adminToken);
+    if (options.method === "POST" || options.method === "PATCH") return send(path, options, userToken);
+    return send(path, options);
+  };
   let createdId;
   await t.test("1. GET /books -> 200", async () => {
     const res = await request("/books");

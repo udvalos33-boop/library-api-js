@@ -4,9 +4,76 @@ info:
   version: 1.0.0
   description: BED411 номын сангийн API
 servers:
-  - url: http://localhost:3000
+  - url: /
 
 paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Хэрэглэгч бүртгэх
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, name, password]
+              properties:
+                email: { type: string, format: email }
+                name: { type: string, minLength: 1 }
+                password: { type: string, format: password, minLength: 8 }
+      responses:
+        "201":
+          description: Бүртгүүлсэн хэрэглэгчийн id, email, name
+        "400":
+          description: Бүртгэлийн мэдээлэл буруу
+        "409":
+          description: Ийм имэйл бүртгэлтэй байна
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Нэвтрэх
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password, minLength: 1 }
+      responses:
+        "200":
+          description: Нэг цагийн хугацаатай JWT
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+        "400":
+          description: Нэвтрэх мэдээллийн формат буруу
+        "401":
+          description: Имэйл эсвэл нууц үг буруу
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Нэвтэрсэн хэрэглэгчийн мэдээлэл
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Хэрэглэгчийн id, email, name, role
+        "401":
+          description: Нэвтрэх шаардлагатай
+        "404":
+          description: Хэрэглэгч олдсонгүй
+
   /books:
     get:
       tags: [Books]
@@ -64,6 +131,8 @@ paths:
         "400":
           description: Хайлтын утга эсвэл зохиолчийн дугаар буруу
     post:
+      security:
+        - bearerAuth: []
       tags: [Books]
       summary: Ном нэмэх
       requestBody:
@@ -79,6 +148,8 @@ paths:
                 price: { type: integer, minimum: 1, maximum: 2147483647 }
                 authorId: { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
+        "401":
+          description: Нэвтрэх шаардлагатай
         "201":
           description: Үүссэн ном
           content:
@@ -133,6 +204,8 @@ paths:
         "404":
           description: Ном олдсонгүй
     patch:
+      security:
+        - bearerAuth: []
       tags: [Books]
       summary: Номын мэдээлэл засах
       parameters:
@@ -152,6 +225,8 @@ paths:
                 price: { type: integer, minimum: 1, maximum: 2147483647 }
                 authorId: { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
+        "401":
+          description: Нэвтрэх шаардлагатай
         "200":
           description: Шинэчилсэн ном
           content:
@@ -163,6 +238,8 @@ paths:
         "404":
           description: Ном олдсонгүй
     delete:
+      security:
+        - bearerAuth: []
       tags: [Books]
       summary: Ном устгах
       parameters:
@@ -171,6 +248,10 @@ paths:
           required: true
           schema: { type: integer, minimum: 1, maximum: 2147483647 }
       responses:
+        "401":
+          description: Нэвтрэх шаардлагатай
+        "403":
+          description: Зөвхөн ADMIN устгах эрхтэй
         "204":
           description: Ном устсан
         "400":
@@ -206,6 +287,8 @@ paths:
         "400":
           description: Хуудасны дугаар эсвэл хэмжээ буруу
     post:
+      security:
+        - bearerAuth: []
       tags: [Authors]
       summary: Зохиолч нэмэх
       requestBody:
@@ -220,6 +303,8 @@ paths:
                 name: { type: string, minLength: 1 }
                 email: { type: string, format: email }
       responses:
+        "401":
+          description: Нэвтрэх шаардлагатай
         "201":
           description: Зохиолч үүссэн
         "400":
@@ -229,6 +314,8 @@ paths:
 
   /authors/{id}:
     patch:
+      security:
+        - bearerAuth: []
       tags: [Authors]
       summary: Зохиолчийн мэдээлэл засах
       parameters:
@@ -247,6 +334,8 @@ paths:
                 name: { type: string, minLength: 1 }
                 email: { type: string, format: email }
       responses:
+        "401":
+          description: Нэвтрэх шаардлагатай
         "200":
           description: Зохиолчийн мэдээлэл шинэчлэгдсэн
         "400":
@@ -255,6 +344,29 @@ paths:
           description: Зохиолч олдсонгүй
         "409":
           description: Ийм имэйл бүртгэлтэй байна
+    delete:
+      tags: [Authors]
+      summary: Зохиолч устгах
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
+      responses:
+        "204":
+          description: Зохиолч устсан
+        "400":
+          description: Зохиолчийн дугаар буруу
+        "401":
+          description: Нэвтрэх шаардлагатай
+        "403":
+          description: Зөвхөн ADMIN устгах эрхтэй
+        "404":
+          description: Зохиолч олдсонгүй
+        "409":
+          description: Номтой зохиолчийг устгахгүй
 
   /authors/{id}/books:
     get:
@@ -282,8 +394,41 @@ paths:
           description: Зохиолчийн дугаар эсвэл хуудаслалт буруу
         "404":
           description: Зохиолч олдсонгүй
+    post:
+      tags: [Authors]
+      summary: Тухайн зохиолчид ном нэмэх
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, price]
+              properties:
+                title: { type: string, minLength: 1 }
+                price: { type: integer, minimum: 1, maximum: 2147483647 }
+      responses:
+        "201":
+          description: Үүссэн ном
+        "400":
+          description: Зохиолчийн дугаар эсвэл номын мэдээлэл буруу
+        "401":
+          description: Нэвтрэх шаардлагатай
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     Book:
       type: object
